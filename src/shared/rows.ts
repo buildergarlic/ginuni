@@ -14,21 +14,21 @@ function normalizeText(value: string): string {
 
 function buildDialogueContent(segments: TranscriptSegment[]): { speakers: string[]; content: string } {
   const speakers = [...new Set(segments.map((segment) => segment.speakerId.trim()).filter(Boolean))]
-  const parts: string[] = []
-  let lastSpeaker = ''
+  const lines: string[] = []
+  let lastSpeaker: string | undefined
 
   for (const segment of segments) {
     const speaker = segment.speakerId.trim()
-    if (speaker && speaker !== lastSpeaker) {
-      parts.push(`[${speaker}]`)
+    const text = normalizeText(segment.text)
+    if (speaker === lastSpeaker) {
+      lines[lines.length - 1] += ` ${text}`
+    } else {
+      lines.push(speaker ? `[${speaker}] ${text}` : text)
       lastSpeaker = speaker
-    } else if (!speaker) {
-      lastSpeaker = ''
     }
-    parts.push(normalizeText(segment.text))
   }
 
-  const dialogue = parts.join(' ').trim()
+  const dialogue = lines.join('\n')
   return {
     speakers,
     content: speakers.length > 0 ? `[${speakers.join(', ')}] ${dialogue}`.trim() : dialogue
