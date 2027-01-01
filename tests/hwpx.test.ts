@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { buildHwpx, nextVersionedHwpxPath } from '@main/services/hwpx'
 import { readZipEntries } from '@main/services/zip'
+import { generateScriptRows } from '@shared/rows'
 import type { ScriptRow } from '@shared/types'
 
 let tempDirectory = ''
@@ -44,6 +45,23 @@ describe('HWPX export', () => {
     expect(content).not.toContain('content="화면해설 대본 도구"')
     expect(section).toContain('문을 열고 여자가 들어온다.')
     expect(entries.get('Preview/PrvText.txt')?.toString('utf8')).toContain('문을 열고 여자가 들어온다.')
+  })
+
+  it('자동 생성한 대화의 화자 전환을 한 셀 안에 줄바꿈으로 내보낸다', async () => {
+    tempDirectory = await mkdtemp(join(tmpdir(), 'screen-script-speakers-'))
+    const outputPath = join(tempDirectory, 'dialogue.hwpx')
+    const rows = generateScriptRows([
+      { id: 'a', startMs: 0, endMs: 1_000, speakerId: '화자1', text: '질문' },
+      { id: 'b', startMs: 1_000, endMs: 2_000, speakerId: '화자2', text: '답변' }
+    ], 2_000)
+    await buildHwpx({
+      templatePath: resolve('resources/templates/screen-description-template.hwpx'),
+      outputPath,
+      title: '연속 대화',
+      rows
+    })
+    const entries = await readZipEntries(outputPath)
+    expect(entries.get('Contents/section0.xml')?.toString('utf8')).toContain('질문<hp:lineBreak/>[화자2] 답변')
   })
 
   it('셀 안의 줄바꿈을 HWPX 줄바꿈 요소로 기록한다', async () => {

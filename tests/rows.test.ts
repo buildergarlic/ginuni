@@ -7,6 +7,34 @@ function segment(id: string, startMs: number, endMs: number, speakerId: string, 
 }
 
 describe('generateScriptRows', () => {
+  it('연속 대화는 같은 행에서 화자가 바뀔 때만 줄을 바꾼다', () => {
+    const rows = generateScriptRows([
+      segment('a', 0, 1_000, '화자1', '첫 말'),
+      segment('b', 1_000, 2_000, ' 화자1 ', '이어서'),
+      segment('c', 2_000, 3_000, '화자2', '답변'),
+      segment('d', 3_000, 4_000, '화자1', '다시')
+    ], 4_000)
+
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      content: '[화자1, 화자2] [화자1] 첫 말 이어서\n[화자2] 답변\n[화자1] 다시',
+      speakers: ['화자1', '화자2'],
+      sourceSegmentIds: ['a', 'b', 'c', 'd'],
+      startMs: 0,
+      endMs: 4_000
+    })
+  })
+
+  it('화자를 모르는 구간을 앞 화자의 대사로 표시하지 않는다', () => {
+    const rows = generateScriptRows([
+      segment('a', 0, 1_000, '화자1', '첫 말'),
+      segment('b', 1_000, 2_000, '', '하나'),
+      segment('c', 2_000, 3_000, ' ', '둘'),
+      segment('d', 3_000, 4_000, '화자1', '다시')
+    ], 4_000)
+    expect(rows[0].content).toBe('[화자1] [화자1] 첫 말\n하나 둘\n[화자1] 다시')
+  })
+
   it('1초 공백은 합치고 2초 공백은 해설 행을 만든다', () => {
     const rows = generateScriptRows([
       segment('a', 1_000, 3_000, '화자1', '첫 대사'),
